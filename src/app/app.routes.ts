@@ -8,6 +8,6 @@ export const routes: Routes = [
   },
   {
     path: 'wallet',
-    loadComponent: () => import('./wallet/wallet').then((module) => module.Wallet),
+    loadComponent: () => import('./wallet-open/wallet-open').then((module) => module.WalletOpen),
   },
 ];
