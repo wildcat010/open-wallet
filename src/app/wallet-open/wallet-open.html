@@ -1,1 +1,56 @@
-<p>wallet works!</p>
+<div class="wallet-container">
+  <h2>Open Wallet</h2>
+
+  <div class="wallet-actions">
+    <button type="button" (click)="createWallet()" [disabled]="isLoading">Create wallet</button>
+
+    <button type="button" (click)="recoverWallet()" [disabled]="isLoading || !selectedWalletId">
+      Recover wallet
+    </button>
+  </div>
+
+  <h3>My wallets</h3>
+
+  @if (wallets().length === 0) {
+    <p>No wallets found in IndexedDB.</p>
+  } @else {
+    <ul class="wallet-list">
+      @for (wallet of wallets(); track wallet.id) {
+        <li
+          [class.selected]="selectedWalletId === wallet.id"
+          [class.active]="activeWalletId === wallet.id"
+        >
+          <label>
+            <input
+              type="radio"
+              name="selectedWallet"
+              [checked]="selectedWalletId === wallet.id"
+              (change)="selectWallet(wallet.id)"
+            />
+
+            <span class="wallet-details">
+              <strong>{{ wallet.name }}</strong>
+              <small>ID: {{ wallet.id }}</small>
+            </span>
+
+            @if (activeWalletId === wallet.id) {
+              <span class="wallet-status">Unlocked</span>
+            }
+          </label>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (btcAddress(); as address) {
+    <p>Bitcoin address: {{ address }}</p>
+  }
+
+  @if (ethAddress(); as address) {
+    <p>Ethereum address: {{ address }}</p>
+  }
+
+  @if (statusMessage) {
+    <p class="status-message">{{ statusMessage }}</p>
+  }
+</div>

@@ -13,3 +13,6 @@ export * from './lib/ethereum/eth-address';
 export * from './wallet/wallet.account';
 export * from './wallet/wallet';
 export * from './wallet/wallet-manager';
+
+export * from './storage/wallet-storage';
+export * from './storage/wallet-storage.types';
