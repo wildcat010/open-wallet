@@ -1,56 +1,214 @@
-<div class="wallet-container">
-  <h2>Open Wallet</h2>
+<main class="wallet-page">
+  <section class="wallet-card" aria-labelledby="wallet-title">
+    <div class="wallet-card__header">
+      <span class="wallet-card__icon" aria-hidden="true">
+        <i class="pi pi-wallet"></i>
+      </span>
+      <div>
+        <span class="eyebrow">Browser wallet</span>
+        <h1 id="wallet-title">Open your wallet</h1>
+        <p>Create a secure wallet or unlock one already stored in this browser.</p>
+      </div>
+    </div>
 
-  <div class="wallet-actions">
-    <button type="button" (click)="createWallet()" [disabled]="isLoading">Create wallet</button>
-
-    <button type="button" (click)="recoverWallet()" [disabled]="isLoading || !selectedWalletId">
-      Recover wallet
-    </button>
-  </div>
-
-  <h3>My wallets</h3>
-
-  @if (wallets().length === 0) {
-    <p>No wallets found in IndexedDB.</p>
-  } @else {
-    <ul class="wallet-list">
-      @for (wallet of wallets(); track wallet.id) {
-        <li
-          [class.selected]="selectedWalletId === wallet.id"
-          [class.active]="activeWalletId === wallet.id"
-        >
-          <label>
+    <form class="create-wallet" (ngSubmit)="createWallet()">
+      <div class="create-wallet__fields">
+        <div>
+          <label for="walletName">Wallet name</label>
+          <span class="input-shell">
+            <i class="pi pi-user" aria-hidden="true"></i>
             <input
-              type="radio"
-              name="selectedWallet"
-              [checked]="selectedWalletId === wallet.id"
-              (change)="selectWallet(wallet.id)"
+              pInputText
+              id="walletName"
+              name="walletName"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="walletName"
+              [disabled]="isLoading"
             />
+          </span>
+        </div>
+        <div>
+          <label for="walletPassword">Password</label>
+          <span class="input-shell">
+            <i class="pi pi-lock" aria-hidden="true"></i>
+            <input
+              pInputText
+              id="walletPassword"
+              name="walletPassword"
+              type="password"
+              autocomplete="new-password"
+              [(ngModel)]="walletPassword"
+              [disabled]="isLoading"
+            />
+          </span>
+        </div>
+      </div>
+      <div class="create-wallet__actions">
+        <app-wallet-import
+          [manager]="manager"
+          [disabled]="isLoading"
+          (walletLoaded)="onWalletLoaded($event)"
+        ></app-wallet-import>
+        <button
+          pButton
+          type="submit"
+          class="create-button"
+          [loading]="isLoading"
+          [disabled]="isLoading || !walletName.trim() || walletPassword.length < 4"
+        >
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          <span>Create wallet</span>
+        </button>
+      </div>
+    </form>
 
-            <span class="wallet-details">
-              <strong>{{ wallet.name }}</strong>
-              <small>ID: {{ wallet.id }}</small>
-            </span>
-
-            @if (activeWalletId === wallet.id) {
-              <span class="wallet-status">Unlocked</span>
-            }
-          </label>
-        </li>
+    <div class="wallet-section">
+      @if (btcAddress() || ethAddress()) {
+        <div><app-tokens-display></app-tokens-display></div>
       }
-    </ul>
-  }
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Saved locally</span>
+          <h2>Wallets in this browser</h2>
+        </div>
+        <span class="wallet-count">{{ wallets().length }}</span>
+      </div>
 
-  @if (btcAddress(); as address) {
-    <p>Bitcoin address: {{ address }}</p>
-  }
+      @if (wallets().length === 0) {
+        <div class="empty-state">
+          <i class="pi pi-inbox" aria-hidden="true"></i>
+          <strong>No wallets yet</strong>
+          <span>Create your first wallet using the field above.</span>
+        </div>
+      } @else {
+        <ul class="wallet-list" aria-label="Wallets stored in this browser">
+          @for (wallet of wallets(); track wallet.id) {
+            <li>
+              <button
+                type="button"
+                class="wallet-item"
+                [class.selected]="selectedWalletId === wallet.id"
+                [class.active]="activeWalletId === wallet.id"
+                [attr.aria-pressed]="selectedWalletId === wallet.id"
+                (click)="selectWallet(wallet.id)"
+              >
+                <span class="wallet-avatar" aria-hidden="true">{{ wallet.name.charAt(0) }}</span>
+                <span class="wallet-details">
+                  <strong>{{ wallet.name }}</strong>
+                  <small>{{ wallet.id }}</small>
+                </span>
+                @if (activeWalletId === wallet.id) {
+                  <span class="wallet-status"><i class="pi pi-lock-open"></i> Unlocked</span>
+                } @else {
+                  <i class="pi pi-chevron-right wallet-chevron" aria-hidden="true"></i>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
 
-  @if (ethAddress(); as address) {
-    <p>Ethereum address: {{ address }}</p>
-  }
+      <button
+        pButton
+        type="button"
+        class="unlock-button"
+        [loading]="isLoading"
+        [disabled]="isLoading || !selectedWalletId"
+        (click)="recoverWallet()"
+      >
+        <i class="pi pi-lock-open" aria-hidden="true"></i>
+        <span>Unlock selected wallet</span>
+      </button>
+      @if (btcAddress() || ethAddress()) {
+        <button pButton type="button" class="recovery-phrase" (click)="recoverPhrase()">
+          <i class="pi pi-eye" aria-hidden="true"></i>
+          <span>Reveal Recovery phrase</span>
+        </button>
+      }
+      @if (recoveryPhrase(); as phrase) {
+        <div class="recovery-phrase-display">
+          <div class="recovery-phrase-display__heading">
+            <i class="pi pi-shield" aria-hidden="true"></i>
+            <div>
+              <strong>Recovery phrase</strong>
+              <small>Keep these words private and in the exact order shown.</small>
+            </div>
+            <button
+              type="button"
+              class="recovery-copy-button"
+              aria-label="Copy recovery phrase"
+              [title]="recoveryPhraseCopied ? 'Copied' : 'Copy recovery phrase'"
+              (click)="copyRecoveryPhrase(phrase)"
+            >
+              <i
+                [class]="recoveryPhraseCopied ? 'pi pi-check' : 'pi pi-copy'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+          <ol class="mnemonic-grid">
+            @for (word of phrase.split(' '); track $index) {
+              <li>
+                <span>{{ $index + 1 }}.</span>
+                <strong>{{ word }}</strong>
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    </div>
 
-  @if (statusMessage) {
-    <p class="status-message">{{ statusMessage }}</p>
-  }
-</div>
+    @if (btcAddress() || ethAddress()) {
+      <div class="address-list">
+        @if (btcAddress(); as address) {
+          <div class="address-item">
+            <span class="coin coin--bitcoin" aria-hidden="true">₿</span>
+            <span
+              ><small>Bitcoin address</small><strong>{{ ' ' + address }}</strong></span
+            >
+            <button
+              type="button"
+              class="copy-button"
+              [attr.aria-label]="'Copy Bitcoin address'"
+              [title]="copiedAddress === address ? 'Copied' : 'Copy address'"
+              (click)="copyAddress(address, 'Bitcoin')"
+            >
+              <i
+                [class]="copiedAddress === address ? 'pi pi-check' : 'pi pi-copy'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+        }
+        @if (ethAddress(); as address) {
+          <div class="address-item">
+            <span class="coin coin--ethereum" aria-hidden="true">Ξ</span>
+            <span
+              ><small>Ethereum address</small><strong>{{ ' ' + address }}</strong></span
+            >
+            <button
+              type="button"
+              class="copy-button"
+              [attr.aria-label]="'Copy Ethereum address'"
+              [title]="copiedAddress === address ? 'Copied' : 'Copy address'"
+              (click)="copyAddress(address, 'Ethereum')"
+            >
+              <i
+                [class]="copiedAddress === address ? 'pi pi-check' : 'pi pi-copy'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (statusMessage) {
+      <p class="status-message" [class.status-message--error]="hasError" role="status">
+        <i [class]="hasError ? 'pi pi-exclamation-circle' : 'pi pi-check-circle'"></i>
+        {{ statusMessage }}
+      </p>
+    }
+  </section>
+</main>

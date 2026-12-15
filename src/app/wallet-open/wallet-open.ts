@@ -1,4 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
 
 import {
   WalletManager,
@@ -6,36 +9,60 @@ import {
   deriveEthereumAddress,
   deriveBitcoinReceiveAddress,
 } from 'wallet-engine';
+import { TokensDisplay } from '../tokens-display/tokens-display';
+import { WalletImport, WalletImportResult } from '../wallet-import/wallet-import';
 
 @Component({
-  imports: [],
+  imports: [ButtonModule, FormsModule, InputTextModule, TokensDisplay, WalletImport],
   selector: 'app-wallet-open',
   styleUrl: './wallet-open.scss',
   templateUrl: './wallet-open.html',
 })
 export class WalletOpen implements OnInit {
-  private readonly manager = new WalletManager();
+  readonly manager = new WalletManager();
   private readonly storage = new WalletStorage();
 
   readonly wallets = signal<Awaited<ReturnType<WalletStorage['loadWallets']>>>([]);
+  readonly recoveryPhrase = signal<string | null>(null);
 
   selectedWalletId: string | null = null;
   activeWalletId: string | null = null;
+  walletName = '';
+  walletPassword = '';
+  copiedAddress: string | null = null;
+  recoveryPhraseCopied = false;
 
   readonly btcAddress = signal<string | null>(null);
   readonly ethAddress = signal<string | null>(null);
 
   isLoading = false;
+  hasError = false;
   statusMessage = '';
 
   async ngOnInit(): Promise<void> {
     this.btcAddress.set(null);
-      this.ethAddress.set(null);
+    this.ethAddress.set(null);
     await this.refreshWallets();
   }
 
   selectWallet(walletId: string): void {
     this.selectedWalletId = walletId;
+  }
+
+  async onWalletLoaded(result: WalletImportResult): Promise<void> {
+    await this.refreshWallets();
+    this.selectedWalletId = result.id;
+    this.activeWalletId = result.id;
+    this.btcAddress.set(result.btcAddress);
+    this.ethAddress.set(result.ethAddress);
+    this.walletName = '';
+    this.walletPassword = '';
+    this.hasError = false;
+    this.statusMessage = `Wallet "${result.name}" loaded successfully.`;
+  }
+
+  recoverPhrase(): void {
+    this.recoveryPhrase.set(this.manager.getWallet(this.selectedWalletId as string).getMnemonic());
   }
 
   async refreshWallets(): Promise<void> {
@@ -55,6 +82,7 @@ export class WalletOpen implements OnInit {
       }
     } catch (error) {
       console.error('Unable to load wallets:', error);
+      this.hasError = true;
       this.statusMessage = 'Unable to load wallets from IndexedDB.';
     } finally {
       await this.storage.close();
@@ -62,29 +90,30 @@ export class WalletOpen implements OnInit {
   }
 
   async createWallet(): Promise<void> {
-    const name = window.prompt('Enter a name for your wallet:');
+    this.recoveryPhrase.set(null);
+    const name = this.walletName.trim();
 
-    if (name === null || !name.trim()) {
+    if (!name) {
+      this.hasError = true;
+      this.statusMessage = 'Enter a name for your new wallet.';
       return;
     }
 
-    const password = window.prompt('Choose a wallet password (minimum 4 characters):');
-
-    if (password === null) {
-      return;
-    }
+    const password = this.walletPassword;
 
     if (password.length < 4) {
-      window.alert('Password must contain at least 4 characters.');
+      this.hasError = true;
+      this.statusMessage = 'Password must contain at least 4 characters.';
       return;
     }
 
     this.isLoading = true;
+    this.hasError = false;
     this.statusMessage = '';
 
     try {
       // 1. Create the wallet.
-      const wallet = await this.manager.createWallet(name.trim());
+      const wallet = await this.manager.createWallet(name);
 
       // 2. Encrypt and save it in IndexedDB.
       await this.storage.saveWallet(wallet, password);
@@ -94,12 +123,15 @@ export class WalletOpen implements OnInit {
 
       this.selectedWalletId = wallet.id;
       this.activeWalletId = wallet.id;
+      this.walletName = '';
+      this.walletPassword = '';
 
       this.statusMessage = `Wallet "${wallet.name}" created successfully.`;
 
       console.log('Wallet created:', wallet.id);
     } catch (error) {
       console.error('Wallet creation failed:', error);
+      this.hasError = true;
       this.statusMessage = error instanceof Error ? error.message : 'Wallet creation failed.';
     } finally {
       this.isLoading = false;
@@ -108,6 +140,7 @@ export class WalletOpen implements OnInit {
   }
 
   async recoverWallet(): Promise<void> {
+    this.recoveryPhrase.set(null);
     if (!this.selectedWalletId) {
       window.alert('Please select a wallet first.');
       return;
@@ -120,6 +153,7 @@ export class WalletOpen implements OnInit {
     }
 
     this.isLoading = true;
+    this.hasError = false;
     this.statusMessage = '';
 
     try {
@@ -164,11 +198,48 @@ export class WalletOpen implements OnInit {
       this.statusMessage = `Wallet "${wallet.name}" unlocked successfully.`;
     } catch (error) {
       console.error('Wallet recovery failed:', error);
+      this.hasError = true;
 
       this.statusMessage = error instanceof Error ? error.message : 'Wallet recovery failed.';
     } finally {
       this.isLoading = false;
       await this.storage.close();
+    }
+  }
+
+  async copyAddress(address: string, label: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(address);
+      this.copiedAddress = address;
+      this.hasError = false;
+      this.statusMessage = `${label} address copied to the clipboard.`;
+
+      window.setTimeout(() => {
+        if (this.copiedAddress === address) {
+          this.copiedAddress = null;
+        }
+      }, 1600);
+    } catch (error) {
+      console.error(`Unable to copy ${label} address:`, error);
+      this.hasError = true;
+      this.statusMessage = `Unable to copy the ${label} address.`;
+    }
+  }
+
+  async copyRecoveryPhrase(phrase: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(phrase);
+      this.recoveryPhraseCopied = true;
+      this.hasError = false;
+      this.statusMessage = 'Recovery phrase copied to the clipboard.';
+
+      window.setTimeout(() => {
+        this.recoveryPhraseCopied = false;
+      }, 1600);
+    } catch (error) {
+      console.error('Unable to copy the recovery phrase:', error);
+      this.hasError = true;
+      this.statusMessage = 'Unable to copy the recovery phrase.';
     }
   }
 }

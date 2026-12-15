@@ -1,0 +1,92 @@
+<button pButton type="button" class="passphrase-button" [disabled]="disabled()" (click)="open()">
+  <i class="pi pi-file-import" aria-hidden="true"></i>
+  <span>Add Passphrase</span>
+</button>
+
+<p-dialog
+  header="Load a wallet"
+  styleClass="import-wallet-dialog"
+  [(visible)]="visible"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!isLoading"
+  [closeOnEscape]="!isLoading"
+>
+  <div class="import-wallet">
+    <p>
+      Name the wallet, protect it with a password, then enter its 24-word recovery phrase.
+    </p>
+    <div class="create-wallet__fields">
+      <div>
+        <label for="importWalletName">Wallet name</label>
+        <span class="input-shell">
+          <i class="pi pi-user" aria-hidden="true"></i>
+          <input
+            pInputText
+            id="importWalletName"
+            name="importWalletName"
+            type="text"
+            autocomplete="off"
+            placeholder="e.g. Imported wallet"
+            [(ngModel)]="walletName"
+            [disabled]="isLoading"
+          />
+        </span>
+      </div>
+      <div>
+        <label for="importWalletPassword">Password</label>
+        <span class="input-shell">
+          <i class="pi pi-lock" aria-hidden="true"></i>
+          <input
+            pInputText
+            id="importWalletPassword"
+            name="importWalletPassword"
+            type="password"
+            autocomplete="new-password"
+            placeholder="At least 4 characters"
+            [(ngModel)]="walletPassword"
+            [disabled]="isLoading"
+          />
+        </span>
+      </div>
+    </div>
+    <label for="importMnemonic">24-word recovery phrase</label>
+    <textarea
+      id="importMnemonic"
+      name="importMnemonic"
+      rows="7"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="word1 word2 word3 ... word24"
+      [(ngModel)]="mnemonic"
+      [disabled]="isLoading"
+    ></textarea>
+    <div class="word-count" [class.word-count--valid]="wordCount === 24">
+      <i [class]="wordCount === 24 ? 'pi pi-check-circle' : 'pi pi-info-circle'"></i>
+      <span>{{ wordCount }} / 24 words</span>
+    </div>
+    @if (!walletName.trim() || walletPassword.length < 4) {
+      <small class="import-requirement">
+        Enter a wallet name and a password of at least 4 characters before loading.
+      </small>
+    }
+    @if (errorMessage) {
+      <small class="import-error" role="alert">{{ errorMessage }}</small>
+    }
+  </div>
+
+  <ng-template #footer>
+    <button
+      pButton
+      type="button"
+      class="load-wallet-button"
+      [loading]="isLoading"
+      [disabled]="!canLoadWallet"
+      (click)="loadWallet()"
+    >
+      <i class="pi pi-download" aria-hidden="true"></i>
+      <span>Load Wallet</span>
+    </button>
+  </ng-template>
+</p-dialog>
