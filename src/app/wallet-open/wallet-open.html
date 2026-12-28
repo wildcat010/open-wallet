@@ -115,11 +115,35 @@
         class="unlock-button"
         [loading]="isLoading"
         [disabled]="isLoading || !selectedWalletId"
-        (click)="recoverWallet()"
+        (click)="displayPasswordInput()"
       >
         <i class="pi pi-lock-open" aria-hidden="true"></i>
         <span>Unlock selected wallet</span>
       </button>
+      @if (displayPassword()) {
+        <form>
+          <label for="unlockPassword">Wallet password</label>
+          <input
+            pInputText
+            id="unlockPassword"
+            name="unlockPassword"
+            type="password"
+            autocomplete="current-password"
+            [ngModel]="unlockPassword()"
+            (ngModelChange)="unlockPassword.set($event)"
+            [disabled]="isLoading"
+          />
+          <button
+            pButton
+            (click)="recoverWallet()"
+            [loading]="isLoading"
+            [disabled]="isLoading || !unlockPassword()"
+          >
+            Confirm unlock
+          </button>
+        </form>
+      }
+
       @if (btcAddress() || ethAddress()) {
         <button pButton type="button" class="recovery-phrase" (click)="recoverPhrase()">
           <i class="pi pi-eye" aria-hidden="true"></i>

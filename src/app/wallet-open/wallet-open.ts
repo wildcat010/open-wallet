@@ -24,6 +24,8 @@ export class WalletOpen implements OnInit {
 
   readonly wallets = signal<Awaited<ReturnType<WalletStorage['loadWallets']>>>([]);
   readonly recoveryPhrase = signal<string | null>(null);
+  readonly unlockPassword = signal<string>('');
+  readonly displayPassword = signal<boolean>(false);
 
   selectedWalletId: string | null = null;
   activeWalletId: string | null = null;
@@ -89,6 +91,11 @@ export class WalletOpen implements OnInit {
     }
   }
 
+  displayPasswordInput() {
+    this.displayPassword.set(true);
+    this.unlockPassword.set('');
+  }
+
   async createWallet(): Promise<void> {
     this.recoveryPhrase.set(null);
     const name = this.walletName.trim();
@@ -146,7 +153,7 @@ export class WalletOpen implements OnInit {
       return;
     }
 
-    const password = window.prompt('Enter the password for your selected wallet:');
+    const password = this.unlockPassword();
 
     if (password === null) {
       return;
@@ -204,6 +211,8 @@ export class WalletOpen implements OnInit {
     } finally {
       this.isLoading = false;
       await this.storage.close();
+      this.unlockPassword.set('');
+      this.displayPassword.set(false);
     }
   }
 
