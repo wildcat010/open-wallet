@@ -152,7 +152,7 @@
     @if (btcAddress() || ethAddress()) {
       <div class="balance">
         <app-tokens-display
-          [btcAddress]="btcAddress()"
+          [btcAccountTpub]="btcAccountTpub()"
           [ethAddress]="ethAddress()"
         ></app-tokens-display>
       </div>

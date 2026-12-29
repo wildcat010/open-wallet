@@ -21,11 +21,21 @@ export class BitcoinAddressMonitor {
   private readonly apiUrl = 'https://blockstream.info/testnet4/api';
 
   private readonly gapLimit = 20;
+  private readonly requestDelayMs = 500;
+
+  private async delay(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, this.requestDelayMs));
+  }
 
   async hasTransactionHistory(address: string): Promise<boolean> {
     const url = `${this.apiUrl}/address/${encodeURIComponent(address)}`;
 
     const response = await fetch(url);
+
+    if (response.status === 429) {
+      throw new Error('Bitcoin API rate limit reached. Retry the scan later.');
+    }
+
     if (!response.ok) {
       throw new Error(`Bitcoin API request failed: ${response.status} ${response.statusText}`);
     }
@@ -36,10 +46,7 @@ export class BitcoinAddressMonitor {
       throw new Error('Invalid response from Bitcoin API');
     }
 
-    const confirmedTransactions = data.chain_stats.tx_count;
-    const unconfirmedTransactions = data.mempool_stats.tx_count;
-
-    return confirmedTransactions + unconfirmedTransactions > 0;
+    return data.chain_stats.tx_count + data.mempool_stats.tx_count > 0;
   }
 
   async scanAddresses(
@@ -58,7 +65,6 @@ export class BitcoinAddressMonitor {
 
     while (unusedCount < this.gapLimit) {
       const address = deriveBitcoinAddress(accountTpub, type, index);
-
       const isUsed = await this.hasTransactionHistory(address);
 
       scannedAddresses++;
@@ -71,7 +77,12 @@ export class BitcoinAddressMonitor {
       }
 
       index++;
+
+      if (unusedCount < this.gapLimit) {
+        await this.delay();
+      }
     }
+
     return {
       type,
       lastUsedIndex,

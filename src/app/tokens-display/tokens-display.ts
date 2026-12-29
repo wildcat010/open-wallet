@@ -9,7 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map, take } from 'rxjs';
+import { finalize, forkJoin, map, take } from 'rxjs';
+import { deriveBitcoinAddress } from 'wallet-engine';
 
 interface BitcoinAddressStats {
   chain_stats: {
@@ -40,14 +41,16 @@ export class TokensDisplay implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly btcAddress = input<string | null>(null);
+  readonly btcAccountTpub = input<string | null>(null);
   readonly ethAddress = input<string | null>(null);
   readonly btcBalance = signal<string | null>(null);
   readonly ethBalance = signal<string | null>(null);
 
+  private readonly gapLimit = 20;
+
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['btcAddress']) {
-      this.loadBitcoinBalance(this.btcAddress());
+    if (changes['btcAccountTpub']) {
+      void this.loadBitcoinBalance(this.btcAccountTpub());
     }
 
     if (changes['ethAddress']) {
@@ -56,39 +59,54 @@ export class TokensDisplay implements OnChanges {
   }
 
   refreshBalances(): void {
-    this.loadBitcoinBalance(this.btcAddress());
+    this.loadBitcoinBalance(this.btcAccountTpub());
     this.loadEthereumBalance(this.ethAddress());
   }
 
-  private loadBitcoinBalance(address: string | null): void {
-    if (!address) {
+  private loadBitcoinBalance(accountTpub: string | null): void {
+    if (!accountTpub) {
       this.btcBalance.set('NA');
       return;
     }
 
     this.btcBalance.set(null);
 
-    const url = `https://mempool.space/testnet4/api/address/${encodeURIComponent(address)}`;
+    const addresses: string[] = [];
 
-    this.http
-      .get<BitcoinAddressStats>(url)
+    for (const branch of ['receive', 'change'] as const) {
+      for (let index = 0; index < this.gapLimit; index++) {
+        addresses.push(deriveBitcoinAddress(accountTpub, branch, index));
+      }
+    }
+
+    console.log('addresses', addresses);
+
+    const requests = addresses.map((address) => {
+      const url = `https://blockstream.info/testnet4/api/address/${encodeURIComponent(address)}`;
+
+      return this.http.get<BitcoinAddressStats>(url);
+    });
+
+    forkJoin(requests)
       .pipe(
         take(1),
         takeUntilDestroyed(this.destroyRef),
-        map(({ chain_stats, mempool_stats }) => {
-          const satoshis =
-            BigInt(chain_stats.funded_txo_sum) -
-            BigInt(chain_stats.spent_txo_sum) +
-            BigInt(mempool_stats.funded_txo_sum) -
-            BigInt(mempool_stats.spent_txo_sum);
+        map((responses: any) => {
+          const totalSatoshis = responses.reduce((total: any, response: any) => {
+            const balance =
+              BigInt(response.chain_stats.funded_txo_sum) -
+              BigInt(response.chain_stats.spent_txo_sum) +
+              BigInt(response.mempool_stats.funded_txo_sum) -
+              BigInt(response.mempool_stats.spent_txo_sum);
 
-          return this.formatBaseUnits(satoshis, 8);
+            return total + balance;
+          }, 0n);
+
+          return this.formatBaseUnits(totalSatoshis, 8);
         }),
       )
       .subscribe({
-        next: (balance) => {
-          this.btcBalance.set(balance);
-        },
+        next: (balance: any) => this.btcBalance.set(balance),
         error: (error: unknown) => console.error('Unable to load Bitcoin balance:', error),
       });
   }

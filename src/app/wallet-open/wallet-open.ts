@@ -36,6 +36,7 @@ export class WalletOpen implements OnInit {
   copiedAddress: string | null = null;
   recoveryPhraseCopied = false;
 
+  readonly btcAccountTpub = signal<string | null>(null);
   readonly btcAddress = signal<string | null>(null);
   readonly ethAddress = signal<string | null>(null);
 
@@ -44,6 +45,7 @@ export class WalletOpen implements OnInit {
   statusMessage = '';
 
   async ngOnInit(): Promise<void> {
+    this.btcAccountTpub.set(null);
     this.btcAddress.set(null);
     this.ethAddress.set(null);
     await this.refreshWallets();
@@ -64,6 +66,7 @@ export class WalletOpen implements OnInit {
     await this.refreshWallets();
     this.selectedWalletId = result.id;
     this.activeWalletId = result.id;
+    this.btcAccountTpub.set(result.btcAccountTpub);
     this.btcAddress.set(result.btcAddress);
     this.ethAddress.set(result.ethAddress);
     this.walletName = '';
@@ -211,6 +214,7 @@ export class WalletOpen implements OnInit {
 
       const ethAddress = deriveEthereumAddress(ethereum.extendedPublicKey, 0);
 
+      this.btcAccountTpub.set(bitcoin.extendedPublicKey);
       this.btcAddress.set(btcAddress);
       this.ethAddress.set(ethAddress);
 

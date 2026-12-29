@@ -15,6 +15,7 @@ import {
 export interface WalletImportResult {
   id: string;
   name: string;
+  btcAccountTpub: string;
   btcAddress: string;
   ethAddress: string;
 }
@@ -80,6 +81,7 @@ export class WalletImport {
       this.walletLoaded.emit({
         id: wallet.id,
         name: wallet.name,
+        btcAccountTpub: bitcoin.extendedPublicKey,
         btcAddress: deriveBitcoinAddress(bitcoin.extendedPublicKey, 'receive', 0),
         ethAddress: deriveEthereumAddress(ethereum.extendedPublicKey, 0),
       });
