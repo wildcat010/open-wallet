@@ -6,7 +6,13 @@ const BITCOIN_TESTNET_VERSIONS = {
   public: 0x043587cf,
 };
 
-export function deriveBitcoinReceiveAddress(accountTpub: string, index: number): string {
+export type BitcoinAddressType = 'receive' | 'change';
+
+export function deriveBitcoinAddress(
+  accountTpub: string,
+  type: BitcoinAddressType = 'receive',
+  index: number,
+): string {
   if (!Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
     throw new Error('Invalid Bitcoin address index');
   }
@@ -14,8 +20,10 @@ export function deriveBitcoinReceiveAddress(accountTpub: string, index: number):
   // Restore a public-only HD account from the tpub.
   const account = HDKey.fromExtendedKey(accountTpub, BITCOIN_TESTNET_VERSIONS);
 
-  // Derive the external / receiving branch: /0
-  const receivingBranch = account.deriveChild(0);
+  const branchIndex = type === 'receive' ? 0 : 1;
+
+  // Derive the external
+  const receivingBranch = account.deriveChild(branchIndex);
 
   // Derive the requested receiving address: /0/index
   const addressKey = receivingBranch.deriveChild(index);

@@ -5,8 +5,11 @@
 export * from './lib/wallet-engine';
 export * from './lib/crypto/mnemonic';
 export * from './lib/derivation/hd-wallet';
+
 export * from './lib/bitcoin/bitcoin-account';
 export * from './lib/bitcoin/bitcoin-address';
+export * from './lib/bitcoin/bitcoin-address-monitor';
+
 export * from './lib/ethereum/eth-account';
 export * from './lib/ethereum/eth-address';
 

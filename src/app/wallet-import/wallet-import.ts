@@ -7,7 +7,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import {
   WalletManager,
   WalletStorage,
-  deriveBitcoinReceiveAddress,
+  deriveBitcoinAddress,
+  BitcoinAddressMonitor,
   deriveEthereumAddress,
 } from 'wallet-engine';
 
@@ -79,7 +80,7 @@ export class WalletImport {
       this.walletLoaded.emit({
         id: wallet.id,
         name: wallet.name,
-        btcAddress: deriveBitcoinReceiveAddress(bitcoin.extendedPublicKey, 0),
+        btcAddress: deriveBitcoinAddress(bitcoin.extendedPublicKey, 'receive', 0),
         ethAddress: deriveEthereumAddress(ethereum.extendedPublicKey, 0),
       });
 

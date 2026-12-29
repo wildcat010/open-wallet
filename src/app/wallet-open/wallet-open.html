@@ -64,9 +64,6 @@
     </form>
 
     <div class="wallet-section">
-      @if (btcAddress() || ethAddress()) {
-        <div><app-tokens-display></app-tokens-display></div>
-      }
       <div class="section-heading">
         <div>
           <span class="eyebrow">Saved locally</span>
@@ -122,20 +119,27 @@
       </button>
       @if (displayPassword()) {
         <form>
-          <label for="unlockPassword">Wallet password</label>
-          <input
-            pInputText
-            id="unlockPassword"
-            name="unlockPassword"
-            type="password"
-            autocomplete="current-password"
-            [ngModel]="unlockPassword()"
-            (ngModelChange)="unlockPassword.set($event)"
-            [disabled]="isLoading"
-          />
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">Wallet Password</span>
+            </div>
+          </div>
+          <span class="input-shell">
+            <i class="pi pi-lock" aria-hidden="true"></i>
+            <input
+              pInputText
+              id="unlockPassword"
+              name="unlockPassword"
+              type="password"
+              autocomplete="current-password"
+              [ngModel]="unlockPassword()"
+              (ngModelChange)="unlockPassword.set($event)"
+              [disabled]="isLoading"
+          /></span>
           <button
             pButton
             (click)="recoverWallet()"
+            class="wallet-password"
             [loading]="isLoading"
             [disabled]="isLoading || !unlockPassword()"
           >
@@ -143,48 +147,56 @@
           </button>
         </form>
       }
-
-      @if (btcAddress() || ethAddress()) {
-        <button pButton type="button" class="recovery-phrase" (click)="recoverPhrase()">
-          <i class="pi pi-eye" aria-hidden="true"></i>
-          <span>Reveal Recovery phrase</span>
-        </button>
-      }
-      @if (recoveryPhrase(); as phrase) {
-        <div class="recovery-phrase-display">
-          <div class="recovery-phrase-display__heading">
-            <i class="pi pi-shield" aria-hidden="true"></i>
-            <div>
-              <strong>Recovery phrase</strong>
-              <small>Keep these words private and in the exact order shown.</small>
-            </div>
-            <button
-              type="button"
-              class="recovery-copy-button"
-              aria-label="Copy recovery phrase"
-              [title]="recoveryPhraseCopied ? 'Copied' : 'Copy recovery phrase'"
-              (click)="copyRecoveryPhrase(phrase)"
-            >
-              <i
-                [class]="recoveryPhraseCopied ? 'pi pi-check' : 'pi pi-copy'"
-                aria-hidden="true"
-              ></i>
-            </button>
-          </div>
-          <ol class="mnemonic-grid">
-            @for (word of phrase.split(' '); track $index) {
-              <li>
-                <span>{{ $index + 1 }}.</span>
-                <strong>{{ word }}</strong>
-              </li>
-            }
-          </ol>
-        </div>
-      }
     </div>
 
     @if (btcAddress() || ethAddress()) {
+      <div class="balance">
+        <app-tokens-display
+          [btcAddress]="btcAddress()"
+          [ethAddress]="ethAddress()"
+        ></app-tokens-display>
+      </div>
+    }
+
+    @if (btcAddress() || ethAddress()) {
       <div class="address-list">
+        @if (btcAddress() || ethAddress()) {
+          <button pButton type="button" class="recovery-phrase" (click)="recoverPhrase()">
+            <i class="pi pi-eye" aria-hidden="true"></i>
+            <span>Reveal Recovery phrase</span>
+          </button>
+        }
+        @if (recoveryPhrase(); as phrase) {
+          <div class="recovery-phrase-display">
+            <div class="recovery-phrase-display__heading">
+              <i class="pi pi-shield" aria-hidden="true"></i>
+              <div>
+                <strong>Recovery phrase</strong>
+                <small>Keep these words private and in the exact order shown.</small>
+              </div>
+              <button
+                type="button"
+                class="recovery-copy-button"
+                aria-label="Copy recovery phrase"
+                [title]="recoveryPhraseCopied ? 'Copied' : 'Copy recovery phrase'"
+                (click)="copyRecoveryPhrase(phrase)"
+              >
+                <i
+                  [class]="recoveryPhraseCopied ? 'pi pi-check' : 'pi pi-copy'"
+                  aria-hidden="true"
+                ></i>
+              </button>
+            </div>
+            <ol class="mnemonic-grid">
+              @for (word of phrase.split(' '); track $index) {
+                <li>
+                  <span>{{ $index + 1 }}.</span>
+                  <strong>{{ word }}</strong>
+                </li>
+              }
+            </ol>
+          </div>
+        }
         @if (btcAddress(); as address) {
           <div class="address-item">
             <span class="coin coin--bitcoin" aria-hidden="true">₿</span>

@@ -1,1 +1,32 @@
-<p>tokens-display works!</p>
+<section class="token-balances" aria-label="Wallet balances">
+  <button
+    type="button"
+    class="refresh-button"
+    aria-label="Refresh balances"
+    title="Refresh balances"
+    (click)="refreshBalances()"
+  >
+    <i class="pi pi-refresh" aria-hidden="true"></i>
+    <span>Refresh</span>
+  </button>
+
+  @if (btcAddress()) {
+    <div class="token-balance">
+      <span class="token-logo token-logo--bitcoin" aria-hidden="true">₿</span>
+      <div class="token-balance__details">
+        <span>Bitcoin</span>
+        <strong>{{ btcBalance() ?? '0' }} BTC</strong>
+      </div>
+    </div>
+  }
+
+  @if (ethAddress()) {
+    <div class="token-balance">
+      <span class="token-logo token-logo--ethereum" aria-hidden="true">Ξ</span>
+      <div class="token-balance__details">
+        <span>Ethereum</span>
+        <strong>{{ ethBalance() ?? '0' }} ETH</strong>
+      </div>
+    </div>
+  }
+</section>

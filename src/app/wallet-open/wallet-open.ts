@@ -7,7 +7,8 @@ import {
   WalletManager,
   WalletStorage,
   deriveEthereumAddress,
-  deriveBitcoinReceiveAddress,
+  deriveBitcoinAddress,
+  BitcoinAddressMonitor,
 } from 'wallet-engine';
 import { TokensDisplay } from '../tokens-display/tokens-display';
 import { WalletImport, WalletImportResult } from '../wallet-import/wallet-import';
@@ -21,6 +22,7 @@ import { WalletImport, WalletImportResult } from '../wallet-import/wallet-import
 export class WalletOpen implements OnInit {
   readonly manager = new WalletManager();
   private readonly storage = new WalletStorage();
+  private readonly bitcoinAddressMonitor = new BitcoinAddressMonitor();
 
   readonly wallets = signal<Awaited<ReturnType<WalletStorage['loadWallets']>>>([]);
   readonly recoveryPhrase = signal<string | null>(null);
@@ -49,6 +51,13 @@ export class WalletOpen implements OnInit {
 
   selectWallet(walletId: string): void {
     this.selectedWalletId = walletId;
+
+    if (this.selectedWalletId != this.activeWalletId) {
+      this.displayPassword.set(false);
+    } else {
+      console.log('Selected wallet ID matches active wallet ID:', this.selectedWalletId);
+      console.log('manager wallet:', this.manager);
+    }
   }
 
   async onWalletLoaded(result: WalletImportResult): Promise<void> {
@@ -190,7 +199,15 @@ export class WalletOpen implements OnInit {
       const bitcoin = wallet.getAccount('bitcoin');
       const ethereum = wallet.getAccount('ethereum');
 
-      const btcAddress = deriveBitcoinReceiveAddress(bitcoin.extendedPublicKey, 0);
+      const scanResult = await this.bitcoinAddressMonitor.scanAddresses(
+        bitcoin.extendedPublicKey,
+        'receive',
+      );
+      const btcAddress = deriveBitcoinAddress(
+        bitcoin.extendedPublicKey,
+        'receive',
+        scanResult.nextUnusedIndex,
+      );
 
       const ethAddress = deriveEthereumAddress(ethereum.extendedPublicKey, 0);
 
