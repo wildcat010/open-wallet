@@ -6,6 +6,7 @@ import {
   SimpleChanges,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -43,6 +44,7 @@ export class TokensDisplay implements OnChanges {
 
   readonly btcAccountTpub = input<string | null>(null);
   readonly ethAddress = input<string | null>(null);
+  readonly bitcoinBalanceLoaded = output<void>();
   readonly btcBalance = signal<string | null>(null);
   readonly ethBalance = signal<string | null>(null);
 
@@ -66,6 +68,7 @@ export class TokensDisplay implements OnChanges {
   private loadBitcoinBalance(accountTpub: string | null): void {
     if (!accountTpub) {
       this.btcBalance.set('NA');
+      this.bitcoinBalanceLoaded.emit();
       return;
     }
 
@@ -104,6 +107,7 @@ export class TokensDisplay implements OnChanges {
 
           return this.formatBaseUnits(totalSatoshis, 8);
         }),
+        finalize(() => this.bitcoinBalanceLoaded.emit()),
       )
       .subscribe({
         next: (balance: any) => this.btcBalance.set(balance),

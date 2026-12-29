@@ -177,6 +177,35 @@
   }
 }
 
+.wallet-recovery-loader {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.wallet-recovery-loader__spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  animation: wallet-spinner 0.85s linear infinite;
+
+  circle {
+    stroke: var(--purple);
+    stroke-linecap: round;
+    stroke-dasharray: 90 150;
+  }
+}
+
+@keyframes wallet-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .wallet-section {
   margin-top: 2rem;
   padding-top: 1.6rem;

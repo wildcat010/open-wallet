@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -12,6 +12,7 @@ import {
 } from 'wallet-engine';
 import { TokensDisplay } from '../tokens-display/tokens-display';
 import { WalletImport, WalletImportResult } from '../wallet-import/wallet-import';
+import { WalletService } from '../service/wallet.service';
 
 @Component({
   imports: [ButtonModule, FormsModule, InputTextModule, TokensDisplay, WalletImport],
@@ -28,6 +29,7 @@ export class WalletOpen implements OnInit {
   readonly recoveryPhrase = signal<string | null>(null);
   readonly unlockPassword = signal<string>('');
   readonly displayPassword = signal<boolean>(false);
+  readonly isRecoveringWallet = signal(false);
 
   selectedWalletId: string | null = null;
   activeWalletId: string | null = null;
@@ -43,6 +45,8 @@ export class WalletOpen implements OnInit {
   isLoading = false;
   hasError = false;
   statusMessage = '';
+
+  walletService = inject(WalletService);
 
   async ngOnInit(): Promise<void> {
     this.btcAccountTpub.set(null);
@@ -106,6 +110,13 @@ export class WalletOpen implements OnInit {
   displayPasswordInput() {
     this.displayPassword.set(true);
     this.unlockPassword.set('');
+  }
+
+  onBitcoinBalanceLoaded(): void {
+    if (this.isRecoveringWallet()) {
+      this.isRecoveringWallet.set(false);
+      this.displayPassword.set(false);
+    }
   }
 
   async createWallet(): Promise<void> {
@@ -174,6 +185,7 @@ export class WalletOpen implements OnInit {
     this.isLoading = true;
     this.hasError = false;
     this.statusMessage = '';
+    let recovered = false;
 
     try {
       // 1. Retrieve the selected encrypted wallet.
@@ -185,6 +197,7 @@ export class WalletOpen implements OnInit {
 
       // 2. Decrypt its recovery phrase.
       const mnemonic = await this.storage.decryptMnemonic(storedWallet.encryptedWallet, password);
+      this.isRecoveringWallet.set(true);
 
       // 3. Restore the wallet, preserving its original ID.
       let wallet;
@@ -224,6 +237,7 @@ export class WalletOpen implements OnInit {
       console.log('Ethereum address:', ethAddress);
 
       this.statusMessage = `Wallet "${wallet.name}" unlocked successfully.`;
+      recovered = true;
     } catch (error) {
       console.error('Wallet recovery failed:', error);
       this.hasError = true;
@@ -233,7 +247,11 @@ export class WalletOpen implements OnInit {
       this.isLoading = false;
       await this.storage.close();
       this.unlockPassword.set('');
-      this.displayPassword.set(false);
+
+      if (!recovered) {
+        this.isRecoveringWallet.set(false);
+        this.displayPassword.set(true);
+      }
     }
   }
 

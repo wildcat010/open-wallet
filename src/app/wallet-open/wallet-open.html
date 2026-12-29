@@ -136,15 +136,25 @@
               (ngModelChange)="unlockPassword.set($event)"
               [disabled]="isLoading"
           /></span>
-          <button
-            pButton
-            (click)="recoverWallet()"
-            class="wallet-password"
-            [loading]="isLoading"
-            [disabled]="isLoading || !unlockPassword()"
-          >
-            Confirm unlock
-          </button>
+          @if (isRecoveringWallet()) {
+            <div class="wallet-recovery-loader" role="status" aria-live="polite">
+              <svg class="wallet-recovery-loader__spinner" viewBox="0 0 50 50" aria-hidden="true">
+                <circle cx="25" cy="25" r="20" fill="none" stroke-width="5"></circle>
+              </svg>
+              <span>Loading wallet balances...</span>
+            </div>
+          } @else {
+            <button
+              pButton
+              type="button"
+              (click)="recoverWallet()"
+              class="wallet-password"
+              [loading]="isLoading"
+              [disabled]="isLoading || !unlockPassword()"
+            >
+              Confirm unlock
+            </button>
+          }
         </form>
       }
     </div>
@@ -154,6 +164,7 @@
         <app-tokens-display
           [btcAccountTpub]="btcAccountTpub()"
           [ethAddress]="ethAddress()"
+          (bitcoinBalanceLoaded)="onBitcoinBalanceLoaded()"
         ></app-tokens-display>
       </div>
     }
