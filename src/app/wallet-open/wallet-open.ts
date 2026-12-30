@@ -17,7 +17,7 @@ import { WalletService } from '../service/wallet.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export interface RefreshBitcoinAddressResult {
-  reachedAddressLimit: boolean | null;
+  reachedAddressLimit: boolean;
   wallet: any;
 }
 
@@ -238,12 +238,12 @@ export class WalletOpen implements OnInit {
     this.btcAddress.set(btcAddress);
     this.ethAddress.set(ethAddress);
 
-    const t: RefreshBitcoinAddressResult = {
-      reachedAddressLimit: reachedAddressLimit || null,
-      wallet: wallet || null,
+    const result: RefreshBitcoinAddressResult = {
+      reachedAddressLimit,
+      wallet,
     };
 
-    return t;
+    return result;
   }
 
   async recoverWallet(): Promise<void> {
@@ -284,7 +284,7 @@ export class WalletOpen implements OnInit {
 
       this.statusMessage = `Wallet "${reachedAddressLimit.wallet.name}" unlocked successfully.`;
 
-      if (reachedAddressLimit) {
+      if (reachedAddressLimit.reachedAddressLimit) {
         this.statusMessage +=
           ' Warning: Bitcoin address limit reached. The last available address will be reused. Transfer the founds in another wallet.';
       }
