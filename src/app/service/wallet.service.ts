@@ -9,7 +9,7 @@ interface BitcoinAddressTransaction {
   providedIn: 'root',
 })
 export class WalletService {
-  private readonly apiUrl = 'https://mempool.space/testnet4/api';
+  private readonly apiUrl = 'https://blockstream.info/testnet4/api';
   private readonly pollingInterval = 15_000;
 
   private readonly newTransactionSubject = new Subject<string>();
@@ -23,8 +23,6 @@ export class WalletService {
   private isChecking = false;
 
   async startMonitoring(addresses: string[]): Promise<void> {
-    this.stopMonitoring();
-
     this.addresses = [...new Set(addresses)];
 
     // Record existing transactions without emitting events.
