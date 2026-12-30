@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   OnChanges,
+  OnInit,
   SimpleChanges,
   inject,
   input,
@@ -12,6 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, map, take } from 'rxjs';
 import { deriveBitcoinAddress } from 'wallet-engine';
+import { WalletService } from '../service/wallet.service';
 
 interface BitcoinAddressStats {
   chain_stats: {
@@ -38,7 +40,7 @@ interface EthereumBalanceResponse {
   styleUrl: './tokens-display.scss',
   templateUrl: './tokens-display.html',
 })
-export class TokensDisplay implements OnChanges {
+export class TokensDisplay implements OnInit, OnChanges {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -49,6 +51,17 @@ export class TokensDisplay implements OnChanges {
   readonly ethBalance = signal<string | null>(null);
 
   private readonly gapLimit = 20;
+
+  private readonly walletService = inject(WalletService);
+
+  ngOnInit(): void {
+    this.walletService.newTransaction$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((txid) => {
+        console.log('New Bitcoin transaction received:', txid);
+        this.refreshBalances();
+      });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['btcAccountTpub']) {

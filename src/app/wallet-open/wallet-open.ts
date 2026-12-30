@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -9,10 +9,17 @@ import {
   deriveEthereumAddress,
   deriveBitcoinAddress,
   BitcoinAddressMonitor,
+  StoredWalletRecord,
 } from 'wallet-engine';
 import { TokensDisplay } from '../tokens-display/tokens-display';
 import { WalletImport, WalletImportResult } from '../wallet-import/wallet-import';
 import { WalletService } from '../service/wallet.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+export interface RefreshBitcoinAddressResult {
+  reachedAddressLimit: boolean | null;
+  wallet: any;
+}
 
 @Component({
   imports: [ButtonModule, FormsModule, InputTextModule, TokensDisplay, WalletImport],
@@ -24,6 +31,7 @@ export class WalletOpen implements OnInit {
   readonly manager = new WalletManager();
   private readonly storage = new WalletStorage();
   private readonly bitcoinAddressMonitor = new BitcoinAddressMonitor();
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly wallets = signal<Awaited<ReturnType<WalletStorage['loadWallets']>>>([]);
   readonly recoveryPhrase = signal<string | null>(null);
@@ -46,7 +54,7 @@ export class WalletOpen implements OnInit {
   hasError = false;
   statusMessage = '';
 
-  walletService = inject(WalletService);
+  private readonly walletService = inject(WalletService);
 
   async ngOnInit(): Promise<void> {
     this.btcAccountTpub.set(null);
@@ -169,6 +177,75 @@ export class WalletOpen implements OnInit {
     }
   }
 
+  private async refreshBitcoinAddress(
+    mnemonic: string,
+    storedWallet: StoredWalletRecord,
+  ): Promise<RefreshBitcoinAddressResult> {
+    this.walletService.stopMonitoring();
+
+    let wallet;
+
+    try {
+      wallet = this.manager.getWallet(storedWallet.id);
+      this.manager.setActiveWallet(storedWallet.id);
+    } catch {
+      wallet = await this.manager.restoreWallet(mnemonic, storedWallet.id, storedWallet.name);
+    }
+
+    this.activeWalletId = wallet.id;
+
+    // 4. Derive the Bitcoin and Ethereum addresses again.
+    const bitcoin = wallet.getAccount('bitcoin');
+    const ethereum = wallet.getAccount('ethereum');
+
+    const scanReceiveResult = await this.bitcoinAddressMonitor.scanAddresses(
+      bitcoin.extendedPublicKey,
+      'receive',
+    );
+
+    // 6. Scan change addresses.
+    const scanChangeResult = await this.bitcoinAddressMonitor.scanAddresses(
+      bitcoin.extendedPublicKey,
+      'change',
+    );
+
+    const reachedAddressLimit =
+      scanReceiveResult.reachedAddressLimit || scanChangeResult.reachedAddressLimit;
+
+    const addresses: string[] = [];
+
+    for (let i = 0; i <= scanReceiveResult.nextUnusedIndex; i++) {
+      addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'receive', i));
+    }
+
+    for (let i = 0; i <= scanChangeResult.lastUsedIndex; i++) {
+      addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'change', i));
+    }
+
+    // 9. Start monitoring all Bitcoin addresses.
+    await this.walletService.startMonitoring(addresses);
+
+    // 10. Derive the current receiving address.
+    const btcAddress = deriveBitcoinAddress(
+      bitcoin.extendedPublicKey,
+      'receive',
+      scanReceiveResult.nextUnusedIndex,
+    );
+
+    const ethAddress = deriveEthereumAddress(ethereum.extendedPublicKey, 0);
+
+    this.btcAccountTpub.set(bitcoin.extendedPublicKey);
+    this.btcAddress.set(btcAddress);
+    this.ethAddress.set(ethAddress);
+
+    const t: RefreshBitcoinAddressResult = {
+      reachedAddressLimit: reachedAddressLimit || null,
+      wallet: wallet || null,
+    };
+
+    return t;
+  }
+
   async recoverWallet(): Promise<void> {
     this.recoveryPhrase.set(null);
     if (!this.selectedWalletId) {
@@ -199,67 +276,13 @@ export class WalletOpen implements OnInit {
       this.isRecoveringWallet.set(true);
 
       // 3. Restore the wallet, preserving its original ID.
-      let wallet;
 
-      try {
-        wallet = this.manager.getWallet(storedWallet.id);
-        this.manager.setActiveWallet(storedWallet.id);
-      } catch {
-        wallet = await this.manager.restoreWallet(mnemonic, storedWallet.id, storedWallet.name);
-      }
+      const reachedAddressLimit = await this.refreshBitcoinAddress(mnemonic, storedWallet);
 
-      this.activeWalletId = wallet.id;
+      console.log('Wallet recovered:', reachedAddressLimit.wallet.name);
+      console.log('Wallet ID:', reachedAddressLimit.wallet.id);
 
-      // 4. Derive the Bitcoin and Ethereum addresses again.
-      const bitcoin = wallet.getAccount('bitcoin');
-      const ethereum = wallet.getAccount('ethereum');
-
-      const scanReceiveResult = await this.bitcoinAddressMonitor.scanAddresses(
-        bitcoin.extendedPublicKey,
-        'receive',
-      );
-
-      // 6. Scan change addresses.
-      const scanChangeResult = await this.bitcoinAddressMonitor.scanAddresses(
-        bitcoin.extendedPublicKey,
-        'change',
-      );
-
-      const reachedAddressLimit =
-        scanReceiveResult.reachedAddressLimit || scanChangeResult.reachedAddressLimit;
-
-      const addresses: string[] = [];
-
-      for (let i = 0; i <= scanReceiveResult.nextUnusedIndex; i++) {
-        addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'receive', i));
-      }
-
-      for (let i = 0; i <= scanChangeResult.lastUsedIndex; i++) {
-        addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'change', i));
-      }
-
-      // 9. Start monitoring all Bitcoin addresses.
-      await this.walletService.startMonitoring(addresses);
-
-      // 10. Derive the current receiving address.
-      const btcAddress = deriveBitcoinAddress(
-        bitcoin.extendedPublicKey,
-        'receive',
-        scanReceiveResult.nextUnusedIndex,
-      );
-
-      const ethAddress = deriveEthereumAddress(ethereum.extendedPublicKey, 0);
-
-      this.btcAccountTpub.set(bitcoin.extendedPublicKey);
-      this.btcAddress.set(btcAddress);
-      this.ethAddress.set(ethAddress);
-
-      console.log('Wallet recovered:', wallet.name);
-      console.log('Wallet ID:', wallet.id);
-      console.log('Bitcoin address:', btcAddress);
-      console.log('Ethereum address:', ethAddress);
-
-      this.statusMessage = `Wallet "${wallet.name}" unlocked successfully.`;
+      this.statusMessage = `Wallet "${reachedAddressLimit.wallet.name}" unlocked successfully.`;
 
       if (reachedAddressLimit) {
         this.statusMessage +=
