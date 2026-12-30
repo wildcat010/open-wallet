@@ -172,7 +172,6 @@ export class WalletOpen implements OnInit {
   async recoverWallet(): Promise<void> {
     this.recoveryPhrase.set(null);
     if (!this.selectedWalletId) {
-      window.alert('Please select a wallet first.');
       return;
     }
 
@@ -215,14 +214,38 @@ export class WalletOpen implements OnInit {
       const bitcoin = wallet.getAccount('bitcoin');
       const ethereum = wallet.getAccount('ethereum');
 
-      const scanResult = await this.bitcoinAddressMonitor.scanAddresses(
+      const scanReceiveResult = await this.bitcoinAddressMonitor.scanAddresses(
         bitcoin.extendedPublicKey,
         'receive',
       );
+
+      // 6. Scan change addresses.
+      const scanChangeResult = await this.bitcoinAddressMonitor.scanAddresses(
+        bitcoin.extendedPublicKey,
+        'change',
+      );
+
+      const reachedAddressLimit =
+        scanReceiveResult.reachedAddressLimit || scanChangeResult.reachedAddressLimit;
+
+      const addresses: string[] = [];
+
+      for (let i = 0; i <= scanReceiveResult.nextUnusedIndex; i++) {
+        addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'receive', i));
+      }
+
+      for (let i = 0; i <= scanChangeResult.lastUsedIndex; i++) {
+        addresses.push(deriveBitcoinAddress(bitcoin.extendedPublicKey, 'change', i));
+      }
+
+      // 9. Start monitoring all Bitcoin addresses.
+      await this.walletService.startMonitoring(addresses);
+
+      // 10. Derive the current receiving address.
       const btcAddress = deriveBitcoinAddress(
         bitcoin.extendedPublicKey,
         'receive',
-        scanResult.nextUnusedIndex,
+        scanReceiveResult.nextUnusedIndex,
       );
 
       const ethAddress = deriveEthereumAddress(ethereum.extendedPublicKey, 0);
@@ -237,12 +260,21 @@ export class WalletOpen implements OnInit {
       console.log('Ethereum address:', ethAddress);
 
       this.statusMessage = `Wallet "${wallet.name}" unlocked successfully.`;
+
+      if (reachedAddressLimit) {
+        this.statusMessage +=
+          ' Warning: Bitcoin address limit reached. The last available address will be reused. Transfer the founds in another wallet.';
+      }
       recovered = true;
     } catch (error) {
       console.error('Wallet recovery failed:', error);
       this.hasError = true;
 
       this.statusMessage = error instanceof Error ? error.message : 'Wallet recovery failed.';
+
+      if (error instanceof Error && error.message.includes('Bitcoin address index')) {
+        this.statusMessage = 'Bitcoin address limit reached. Please create a new Bitcoin account.';
+      }
     } finally {
       this.isLoading = false;
       await this.storage.close();

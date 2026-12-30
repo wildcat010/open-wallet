@@ -15,13 +15,14 @@ export interface BitcoinAddressScanResult {
   lastUsedIndex: number;
   nextUnusedIndex: number;
   scannedAddresses: number;
+  reachedAddressLimit: boolean;
 }
 
 export class BitcoinAddressMonitor {
   private readonly apiUrl = 'https://blockstream.info/testnet4/api';
-
   private readonly gapLimit = 20;
-  private readonly requestDelayMs = 500;
+  private readonly maxIndex = 0x7fffffff;
+  private readonly requestDelayMs = 150;
 
   private async delay(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, this.requestDelayMs));
@@ -29,12 +30,7 @@ export class BitcoinAddressMonitor {
 
   async hasTransactionHistory(address: string): Promise<boolean> {
     const url = `${this.apiUrl}/address/${encodeURIComponent(address)}`;
-
     const response = await fetch(url);
-
-    if (response.status === 429) {
-      throw new Error('Bitcoin API rate limit reached. Retry the scan later.');
-    }
 
     if (!response.ok) {
       throw new Error(`Bitcoin API request failed: ${response.status} ${response.statusText}`);
@@ -46,7 +42,10 @@ export class BitcoinAddressMonitor {
       throw new Error('Invalid response from Bitcoin API');
     }
 
-    return data.chain_stats.tx_count + data.mempool_stats.tx_count > 0;
+    const confirmedTransactions = data.chain_stats.tx_count;
+    const unconfirmedTransactions = data.mempool_stats.tx_count;
+
+    return confirmedTransactions + unconfirmedTransactions > 0;
   }
 
   async scanAddresses(
@@ -54,7 +53,7 @@ export class BitcoinAddressMonitor {
     type: BitcoinAddressType,
     startIndex = 0,
   ): Promise<BitcoinAddressScanResult> {
-    if (!Number.isSafeInteger(startIndex) || startIndex < 0 || startIndex >= 0x80000000) {
+    if (!Number.isSafeInteger(startIndex) || startIndex < 0 || startIndex > this.maxIndex) {
       throw new Error('Invalid starting address index');
     }
 
@@ -62,6 +61,7 @@ export class BitcoinAddressMonitor {
     let unusedCount = 0;
     let index = startIndex;
     let scannedAddresses = 0;
+    let reachedAddressLimit = false;
 
     while (unusedCount < this.gapLimit) {
       const address = deriveBitcoinAddress(accountTpub, type, index);
@@ -76,6 +76,11 @@ export class BitcoinAddressMonitor {
         unusedCount++;
       }
 
+      if (index === this.maxIndex) {
+        reachedAddressLimit = true;
+        break;
+      }
+
       index++;
 
       if (unusedCount < this.gapLimit) {
@@ -86,8 +91,9 @@ export class BitcoinAddressMonitor {
     return {
       type,
       lastUsedIndex,
-      nextUnusedIndex: lastUsedIndex + 1,
+      nextUnusedIndex: Math.min(lastUsedIndex + 1, this.maxIndex),
       scannedAddresses,
+      reachedAddressLimit,
     };
   }
 }

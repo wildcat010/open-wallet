@@ -13,9 +13,11 @@ export function deriveBitcoinAddress(
   type: BitcoinAddressType = 'receive',
   index: number,
 ): string {
-  if (!Number.isSafeInteger(index) || index < 0 || index >= 0x80000000) {
+  if (!Number.isSafeInteger(index) || index < 0) {
     throw new Error('Invalid Bitcoin address index');
   }
+
+  index = Math.min(index, 0x7fffffff);
 
   // Restore a public-only HD account from the tpub.
   const account = HDKey.fromExtendedKey(accountTpub, BITCOIN_TESTNET_VERSIONS);
