@@ -75,3 +75,32 @@
   }
 
 }
+
+.send-button {
+  display: grid;
+  flex: 0 0 2.2rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-left: auto;
+  place-items: center;
+  border: 1px solid #e0d7e7;
+  border-radius: 10px;
+  color: #f7931a;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+
+  &:hover {
+    border-color: #f7931a;
+    color: #fff;
+    background: #f7931a;
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgb(247 147 26 / 20%);
+    outline-offset: 2px;
+  }
+}

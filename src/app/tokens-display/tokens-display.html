@@ -17,6 +17,15 @@
         <span>Bitcoin</span>
         <strong>{{ btcBalance() ?? '0' }} BTC</strong>
       </div>
+      <button
+        type="button"
+        class="send-button"
+        aria-label="Send Bitcoin"
+        title="Send Bitcoin"
+        (click)="sendBitcoin()"
+      >
+        <i class="pi pi-send" aria-hidden="true"></i>
+      </button>
     </div>
   }
 

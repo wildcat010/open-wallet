@@ -78,6 +78,10 @@ export class TokensDisplay implements OnInit, OnChanges {
     this.loadEthereumBalance(this.ethAddress());
   }
 
+  sendBitcoin(): void {
+    console.log('Send Bitcoin');
+  }
+
   private loadBitcoinBalance(accountTpub: string | null): void {
     if (!accountTpub) {
       this.btcBalance.set('NA');
