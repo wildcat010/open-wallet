@@ -1,0 +1,78 @@
+<p-dialog
+  header="Send Bitcoin"
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '25rem' }"
+>
+  <form id="sendBitcoinForm" class="send-bitcoin-form" [formGroup]="sendForm" (ngSubmit)="sendBitcoin()">
+    <div class="send-bitcoin-field">
+      <label for="bitcoinRecipient">Recipient address</label>
+      <input
+        pInputText
+        id="bitcoinRecipient"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Bitcoin testnet address"
+        formControlName="address"
+      />
+      @if (sendForm.controls.address.touched && sendForm.controls.address.invalid) {
+        <small class="field-error">
+          @if (sendForm.controls.address.hasError('required')) {
+            Enter a recipient address.
+          } @else {
+            Enter a valid Bitcoin testnet address.
+          }
+        </small>
+      }
+    </div>
+
+    <div class="send-bitcoin-field">
+      <div class="amount-heading">
+        <label for="bitcoinAmount">Amount (BTC)</label>
+        <span>Available: <strong>{{ maxBalance() }} BTC</strong></span>
+      </div>
+      <div class="amount-input">
+        <input
+          pInputText
+          id="bitcoinAmount"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="0.00000000"
+          formControlName="amount"
+        />
+        <button type="button" pButton [outlined]="true" (click)="useMaxBalance()">Max</button>
+      </div>
+      @if (sendForm.controls.amount.touched && sendForm.controls.amount.invalid) {
+        <small class="field-error">
+          @if (sendForm.controls.amount.hasError('required')) {
+            Enter an amount.
+          } @else if (sendForm.controls.amount.hasError('maxBalance')) {
+            The amount cannot exceed {{ maxBalance() }} BTC.
+          } @else {
+            Enter a positive amount with no more than 8 decimal places.
+          }
+        </small>
+      }
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <button type="button" pButton [text]="true" severity="secondary" (click)="visible.set(false)">
+      Cancel
+    </button>
+    <button
+      type="submit"
+      pButton
+      form="sendBitcoinForm"
+      [disabled]="sendForm.invalid"
+    >
+      <i class="pi pi-send" aria-hidden="true"></i>
+      <span>Send</span>
+    </button>
+  </ng-template>
+</p-dialog>

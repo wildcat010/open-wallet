@@ -5,6 +5,7 @@ import {
   OnChanges,
   OnInit,
   SimpleChanges,
+  ViewChild,
   inject,
   input,
   output,
@@ -12,7 +13,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, forkJoin, map, take } from 'rxjs';
-import { deriveBitcoinAddress } from 'wallet-engine';
+import { WalletManager, deriveBitcoinAddress } from 'wallet-engine';
+import { SendBTCTransactionDialog } from '../send-btctransaction-dialog/send-btctransaction-dialog';
 import { WalletService } from '../service/wallet.service';
 
 interface BitcoinAddressStats {
@@ -35,7 +37,7 @@ interface EthereumBalanceResponse {
 }
 
 @Component({
-  imports: [],
+  imports: [SendBTCTransactionDialog],
   selector: 'app-tokens-display',
   styleUrl: './tokens-display.scss',
   templateUrl: './tokens-display.html',
@@ -44,8 +46,12 @@ export class TokensDisplay implements OnInit, OnChanges {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
+  @ViewChild(SendBTCTransactionDialog)
+  private sendBitcoinDialog!: SendBTCTransactionDialog;
+
   readonly btcAccountTpub = input<string | null>(null);
   readonly ethAddress = input<string | null>(null);
+  readonly manager = input.required<WalletManager>();
   readonly bitcoinBalanceLoaded = output<void>();
   readonly btcBalance = signal<string | null>(null);
   readonly ethBalance = signal<string | null>(null);
@@ -80,6 +86,7 @@ export class TokensDisplay implements OnInit, OnChanges {
 
   sendBitcoin(): void {
     console.log('Send Bitcoin');
+    this.sendBitcoinDialog.showDialog(this.btcBalance() ?? '0', this.manager());
   }
 
   private loadBitcoinBalance(accountTpub: string | null): void {
