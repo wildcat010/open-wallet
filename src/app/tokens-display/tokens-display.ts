@@ -102,7 +102,7 @@ export class TokensDisplay implements OnInit, OnChanges {
     this.sendBitcoinDialog.showDialog(this.btcBalance() ?? '0', this.manager(), btcAddress);
   }
 
-  private loadBitcoinBalance(accountTpub: string | null): void {
+  private async loadBitcoinBalance(accountTpub: string | null): Promise<void> {
     if (!accountTpub) {
       this.btcBalance.set('NA');
       this.bitcoinBalanceLoaded.emit();
@@ -111,13 +111,12 @@ export class TokensDisplay implements OnInit, OnChanges {
 
     this.btcBalance.set(null);
 
-    const addresses: string[] = [];
+    console.log('addresses', 0);
 
-    for (const branch of ['receive', 'change'] as const) {
-      for (let index = 0; index < this.gapLimit; index++) {
-        addresses.push(deriveBitcoinAddress(accountTpub, branch, index));
-      }
-    }
+    const receiveAddresses = await this.discoverAddresses(this.btcAccountTpub()!, 'receive');
+    const changeAddresses = await this.discoverAddresses(this.btcAccountTpub()!, 'change');
+    const addresses = [...receiveAddresses];
+    addresses.push(...changeAddresses);
 
     console.log('addresses', addresses);
 
@@ -150,6 +149,29 @@ export class TokensDisplay implements OnInit, OnChanges {
         next: (balance: any) => this.btcBalance.set(balance),
         error: (error: unknown) => console.error('Unable to load Bitcoin balance:', error),
       });
+  }
+
+  private async discoverAddresses(
+    accountTpub: string,
+    branch: 'receive' | 'change',
+  ): Promise<string[]> {
+    const addresses: string[] = [];
+
+    let index = 0;
+    let consecutiveUnused = 0;
+
+    while (consecutiveUnused < this.gapLimit) {
+      const address = deriveBitcoinAddress(accountTpub, branch, index);
+
+      // Check whether this address has transaction history.
+      // If used: consecutiveUnused = 0.
+      // If unused: consecutiveUnused++.
+
+      addresses.push(address);
+      index++;
+    }
+
+    return addresses;
   }
 
   private loadEthereumBalance(address: string | null): void {
