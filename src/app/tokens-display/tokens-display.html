@@ -39,5 +39,7 @@
     </div>
   }
 
-  <app-send-btctransaction-dialog></app-send-btctransaction-dialog>
+  <app-send-btctransaction-dialog
+    (transactionSent)="onBitcoinTransactionSent($event)"
+  ></app-send-btctransaction-dialog>
 </section>

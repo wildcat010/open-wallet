@@ -58,6 +58,26 @@
           }
         </small>
       }
+      <div class="fee-options" role="group" aria-label="Transaction speed">
+        @for (option of feeOptions(); track option.priority) {
+          <button
+            type="button"
+            pButton
+            class="fee-option fee-option--{{ option.priority }}"
+            [outlined]="sendForm.controls.confirmationTarget.value !== option.target"
+            [attr.aria-pressed]="sendForm.controls.confirmationTarget.value === option.target"
+            (click)="selectFee(option)"
+          >
+            <span>{{ option.priority }}</span>
+            <small>{{ option.target }} blocks · {{ option.feeRate | number: '1.1-1' }} sat/vB</small>
+          </button>
+        }
+      </div>
+      @if (feeLoading()) {
+        <small class="fee-status">Loading transaction fees…</small>
+      } @else if (feeError()) {
+        <small class="field-error">Unable to load transaction fees. Please try again later.</small>
+      }
     </div>
   </form>
 

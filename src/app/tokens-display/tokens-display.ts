@@ -50,9 +50,11 @@ export class TokensDisplay implements OnInit, OnChanges {
   private sendBitcoinDialog!: SendBTCTransactionDialog;
 
   readonly btcAccountTpub = input<string | null>(null);
+  readonly btcAddress = input<string | null>(null);
   readonly ethAddress = input<string | null>(null);
   readonly manager = input.required<WalletManager>();
   readonly bitcoinBalanceLoaded = output<void>();
+  readonly bitcoinTransactionSent = output<string>();
   readonly btcBalance = signal<string | null>(null);
   readonly ethBalance = signal<string | null>(null);
 
@@ -84,9 +86,20 @@ export class TokensDisplay implements OnInit, OnChanges {
     this.loadEthereumBalance(this.ethAddress());
   }
 
+  onBitcoinTransactionSent(amount: string): void {
+    this.refreshBalances();
+    this.bitcoinTransactionSent.emit(amount);
+  }
+
   sendBitcoin(): void {
-    console.log('Send Bitcoin');
-    this.sendBitcoinDialog.showDialog(this.btcBalance() ?? '0', this.manager());
+    const btcAddress = this.btcAddress();
+
+    if (!btcAddress) {
+      console.error('Unable to send Bitcoin: generated wallet address is unavailable.');
+      return;
+    }
+
+    this.sendBitcoinDialog.showDialog(this.btcBalance() ?? '0', this.manager(), btcAddress);
   }
 
   private loadBitcoinBalance(accountTpub: string | null): void {

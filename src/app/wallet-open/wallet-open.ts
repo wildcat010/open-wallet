@@ -127,6 +127,11 @@ export class WalletOpen implements OnInit {
     }
   }
 
+  onBitcoinTransactionSent(amount: string): void {
+    this.hasError = false;
+    this.statusMessage = `Bitcoin transaction of ${amount} BTC has been sent.`;
+  }
+
   async createWallet(): Promise<void> {
     this.recoveryPhrase.set(null);
     const name = this.walletName.trim();

@@ -163,9 +163,11 @@
       <div class="balance">
         <app-tokens-display
           [btcAccountTpub]="btcAccountTpub()"
+          [btcAddress]="btcAddress()"
           [ethAddress]="ethAddress()"
           [manager]="manager"
           (bitcoinBalanceLoaded)="onBitcoinBalanceLoaded()"
+          (bitcoinTransactionSent)="onBitcoinTransactionSent($event)"
         ></app-tokens-display>
       </div>
     }

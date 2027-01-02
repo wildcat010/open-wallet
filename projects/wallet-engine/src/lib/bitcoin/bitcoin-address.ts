@@ -1,7 +1,7 @@
 import { HDKey } from '@scure/bip32';
 import { p2wpkh, TEST_NETWORK } from '@scure/btc-signer';
 
-const BITCOIN_TESTNET_VERSIONS = {
+export const BITCOIN_TESTNET_VERSIONS = {
   private: 0x04358394,
   public: 0x043587cf,
 };

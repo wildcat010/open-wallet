@@ -1,14 +1,23 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, concatMap, filter, forkJoin, map, Observable, take } from 'rxjs';
-import { deriveBitcoinAddress, WalletManager } from 'wallet-engine';
+import { BehaviorSubject, filter, forkJoin, map, Observable, take } from 'rxjs';
+import {
+  deriveBitcoinAddress,
+  WalletManager,
+  estimateTransactionCost,
+  buildBitcoinTransaction,
+  signBitcoinTransaction,
+} from 'wallet-engine';
+import { TEST_NETWORK } from '@scure/btc-signer';
 
 export interface BitcoinTransaction {
   manager: WalletManager;
+  btcAddress: string;
   address: string;
   amount: bigint;
   maxBalance: string;
+  confirmationTarget: number;
 }
 
 export interface EstimatedTransactionCost {
@@ -20,6 +29,38 @@ export interface EstimatedTransactionCost {
 
 export interface BitcoinFeeEstimates {
   [confirmationTarget: string]: number;
+}
+
+export type BitcoinFeePriority = 'slow' | 'medium' | 'fast';
+
+export interface BitcoinFeeOption {
+  priority: BitcoinFeePriority;
+  target: number;
+  feeRate: number;
+}
+
+export function getBitcoinFeeOptions(fees: BitcoinFeeEstimates): BitcoinFeeOption[] {
+  const targets = Object.entries(fees)
+    .map(([target, feeRate]) => ({ target: Number(target), feeRate }))
+    .filter(
+      ({ target, feeRate }) =>
+        Number.isFinite(target) && target > 0 && Number.isFinite(feeRate) && feeRate > 0,
+    )
+    .sort((a, b) => a.target - b.target);
+
+  if (targets.length === 0) {
+    throw new Error('No valid Bitcoin fee targets available');
+  }
+
+  const fast = targets[0];
+  const medium = targets[Math.floor(targets.length / 2)];
+  const slow = targets[targets.length - 1];
+
+  return [
+    { priority: 'slow', ...slow },
+    { priority: 'medium', ...medium },
+    { priority: 'fast', ...fast },
+  ];
 }
 
 export interface BitcoinUtxo {
@@ -37,6 +78,11 @@ export interface BitcoinUtxo {
   addressIndex: number;
 }
 
+export interface BroadcastTransactionResponse {
+  txId: string;
+  transaction: BitcoinTransaction;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -44,24 +90,29 @@ export class BtcTransaction {
   private readonly gapLimit = 20;
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
+  private feeEstimates: BitcoinFeeEstimates | null = null;
+
+  isSending: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+
   btcTransactions: BehaviorSubject<BitcoinTransaction | null> =
     new BehaviorSubject<BitcoinTransaction | null>(null);
+
+  btcTransactionsBroadcasted: BehaviorSubject<BroadcastTransactionResponse | null> =
+    new BehaviorSubject<BroadcastTransactionResponse | null>(null);
 
   constructor() {
     this.btcTransactions
       .pipe(
         filter((data): data is BitcoinTransaction => data !== null),
         takeUntilDestroyed(this.destroyRef),
-        concatMap((transaction) => this.getFees().pipe(map((fees) => ({ transaction, fees })))),
       )
-      .subscribe({
-        next: ({ transaction, fees }) => {
-          this.handleTransaction(transaction, fees);
-          console.log('Fee estimates:', fees);
-        },
-        error: (error: unknown) => {
-          console.error('Unable to prepare Bitcoin transaction:', error);
-        },
+      .subscribe((transaction) => {
+        if (!this.feeEstimates) {
+          console.error('Unable to prepare Bitcoin transaction: fee estimates are unavailable.');
+          return;
+        }
+
+        this.handleTransaction(transaction, this.feeEstimates);
       });
   }
 
@@ -89,79 +140,96 @@ export class BtcTransaction {
           const btc = Number(totalSatoshis) / 100_000_000;
           console.log(`Total balance: ${totalSatoshis} satoshis (${btc} BTC)`);
 
-          this.preparingTransaction(transaction, utxosByAddress.flat(), fees);
+          this.preparingTransaction(transaction, utxosByAddress.flat(), fees).catch(
+            (error: unknown) => {
+              console.error('Unable to prepare Bitcoin transaction:', error);
+            },
+          );
         },
         error: (error: unknown) => console.error('Unable to load wallet UTXOs:', error),
       });
   }
 
-  private preparingTransaction(
+  private async preparingTransaction(
     transaction: BitcoinTransaction,
     utxosByAddress: BitcoinUtxo[],
     fees: BitcoinFeeEstimates,
-  ): void {
+  ): Promise<void> {
     const selectedUtxos = this.selectUtxos(utxosByAddress, BigInt(transaction.amount));
-    const feeOptions = this.estimateTransactionCost(selectedUtxos, fees);
-    const middleFee = feeOptions[0];
+    const selectedFee = fees[transaction.confirmationTarget];
 
-    if (!middleFee) {
+    const feeOption = estimateTransactionCost(selectedUtxos, selectedFee, 2);
+
+    if (!feeOption) {
       console.error('No Bitcoin fee estimate available');
       return;
     }
 
-    const amountAfterFee = transaction.amount - middleFee.fee;
+    if (transaction.amount <= feeOption.fee) {
+      throw new Error('Transaction amount must be greater than the miner fee');
+    }
+
+    const amountAfterFee = transaction.amount - feeOption.fee;
+
+    const totalInputAmount = selectedUtxos.reduce((total, utxo) => total + BigInt(utxo.value), 0n);
+
+    const changeAmount = totalInputAmount - transaction.amount;
+
+    if (changeAmount < 0n) {
+      throw new Error('Insufficient Bitcoin balance');
+    }
 
     console.log('Selected UTXOs:', selectedUtxos);
-    console.log('Middle fee:', middleFee);
+    console.log('Fee option:', feeOption);
     console.log('Amount after fee:', amountAfterFee);
+
+    const manager = this.btcTransactions.value?.manager.getActiveWallet();
+    const publicKey = manager?.getAccount('bitcoin').extendedPublicKey as string;
+
+    const unsignedTx = buildBitcoinTransaction(
+      selectedUtxos,
+      publicKey,
+      transaction.address,
+      BigInt(amountAfterFee),
+      transaction.btcAddress,
+      changeAmount,
+      TEST_NETWORK,
+    );
+
+    console.log('Unsigned transaction:', unsignedTx);
+
+    const signedTx = await signBitcoinTransaction(
+      unsignedTx,
+      manager?.getMnemonic() as string,
+      selectedUtxos,
+      manager?.getAccount('bitcoin').accountIndex,
+    );
+
+    console.log('Signed transaction:', signedTx);
+
+    this.broadcastTransaction(signedTx.hex).subscribe({
+      next: (txId) => {
+        console.log('Transaction broadcasted successfully:', txId);
+        const response: BroadcastTransactionResponse = {
+          txId,
+          transaction,
+        };
+        this.btcTransactionsBroadcasted.next(response);
+      },
+      error: (error: unknown) => {
+        console.error('Failed to broadcast transaction:', error);
+      },
+    });
   }
 
-  private getFees(): Observable<BitcoinFeeEstimates> {
+  public getFees(): Observable<BitcoinFeeEstimates> {
     const url = 'https://blockstream.info/testnet4/api/fee-estimates';
 
     return this.http.get<BitcoinFeeEstimates>(url);
   }
 
-  private estimateTransactionCost(
-    utxos: BitcoinUtxo[],
-    fees: BitcoinFeeEstimates,
-  ): EstimatedTransactionCost[] {
-    const transactionOverhead = 11;
-
-    const p2wpkhInputSize = 68;
-
-    const p2wpkhOutputSize = 31;
-
-    const outputCount = 2;
-
-    const transactionSize =
-      transactionOverhead + utxos.length * p2wpkhInputSize + outputCount * p2wpkhOutputSize;
-
-    const feeOptions: EstimatedTransactionCost[] = [];
-    const targets = Object.keys(fees)
-      .map(Number)
-      .filter(Number.isFinite)
-      .sort((a, b) => a - b);
-
-    if (targets.length === 0) {
-      throw new Error('No fee targets available');
-    }
-
-    const middleTarget = targets[Math.floor(targets.length / 2)];
-    const feeRate = fees[middleTarget];
-
-    if (feeRate === undefined || !Number.isFinite(feeRate) || feeRate <= 0) {
-      throw new Error('Invalid fee rate');
-    }
-
-    feeOptions.push({
-      target: middleTarget,
-      feeRate,
-      transactionSize,
-      fee: BigInt(Math.ceil(transactionSize * feeRate)),
-    });
-
-    return feeOptions;
+  public setFees(fees: BitcoinFeeEstimates): void {
+    this.feeEstimates = fees;
   }
 
   private selectUtxos(utxos: BitcoinUtxo[], amount: bigint): BitcoinUtxo[] {
@@ -233,5 +301,16 @@ export class BtcTransaction {
       );
 
     return utxo;
+  }
+
+  private broadcastTransaction(rawTransaction: string): Observable<string> {
+    const url = 'https://blockstream.info/testnet4/api/tx';
+
+    return this.http.post(url, rawTransaction, {
+      headers: {
+        'Content-Type': 'text/plain',
+      },
+      responseType: 'text',
+    });
   }
 }
