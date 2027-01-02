@@ -122,6 +122,7 @@ export class SendBTCTransactionDialog implements OnInit {
           console.log('Transaction broadcasted:', response);
           this.transactionSent.emit(formatSatoshis(response.transaction.amount));
           this.btcTransaction.isSending.next(false);
+          this.visible.set(false);
         },
         error: (error: unknown) => console.error('Unable to broadcast transaction:', error),
       });
