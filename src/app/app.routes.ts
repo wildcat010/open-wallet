@@ -4,7 +4,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./home/home').then((module) => module.Home),
+    loadComponent: () => import('./wallet-open/wallet-open').then((module) => module.WalletOpen),
   },
   {
     path: 'wallet',
